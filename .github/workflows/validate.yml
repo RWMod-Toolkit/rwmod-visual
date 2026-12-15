@@ -1,0 +1,21 @@
+name: 视觉扩展脚本校验
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 校验界面与构建脚本
+        run: |
+          for file in scripts/*.mjs ui/*.js; do node --check "$file"; done
+          node --input-type=module -e 'import { animationComponents, rebaseDocument } from "./ui/app-helpers.js"'

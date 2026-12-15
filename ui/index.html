@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>RWMod Visual / 2D Workbench</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/styles.css">
+    <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-mark"><span class="brand-dot"></span><div><strong>RWMOD VISUAL</strong><small>2D WORKBENCH</small></div></div>
+        <div class="top-status"><span class="status-led"></span><span id="connectionStatus">本地服务已连接</span><span class="divider"></span><span id="projectLabel">未选择项目</span><span class="divider"></span><span id="scanStatus">未扫描</span></div>
+        <button class="icon-button" id="refreshButton" title="刷新素材与项目状态" aria-label="刷新">↻</button>
+      </header>
+      <div class="workspace">
+        <aside class="sidebar">
+          <div class="side-label">工具集</div>
+          <button class="tool-button active" data-tool="inspect"><span class="tool-icon">⌕</span><span>素材检查</span><kbd>1</kbd></button>
+          <button class="tool-button" data-tool="sprites" id="spriteOpen" aria-haspopup="dialog"><span class="tool-icon">▥</span><span>贴图工作台</span><kbd>9</kbd></button>
+          <button class="tool-button" data-tool="unit"><span class="tool-icon">◉</span><span>单位预览</span><kbd>2</kbd></button>
+          <button class="tool-button" data-tool="effects"><span class="tool-icon">✦</span><span>效果编辑</span><kbd>E</kbd></button>
+          <button class="tool-button" data-tool="segment"><span class="tool-icon">▦</span><span>精灵分割</span><kbd>3</kbd></button>
+          <button class="tool-button" data-tool="extract"><span class="tool-icon">⌗</span><span>像素提取</span><kbd>4</kbd></button>
+          <button class="tool-button" data-tool="team-color"><span class="tool-icon">◈</span><span>队伍色</span><kbd>5</kbd></button>
+          <button class="tool-button" data-tool="transform"><span class="tool-icon">⤢</span><span>变换管线</span><kbd>6</kbd></button>
+          <button class="tool-button" data-tool="pseudo-3d"><span class="tool-icon">▧</span><span>一键伪 3D</span><kbd>7</kbd></button>
+          <button class="tool-button" data-tool="animate"><span class="tool-icon">◷</span><span>动画时间轴</span><kbd>8</kbd></button>
+          <div class="side-spacer"></div>
+          <div class="side-label">会话</div>
+          <button class="tool-button" data-tool="plan"><span class="tool-icon">✓</span><span>计划审核</span><span class="badge" id="warningBadge">0</span></button>
+          <div class="sidebar-footer">VISUAL/1.0<br><span id="capabilityLabel">等待能力握手</span></div>
+        </aside>
+        <main class="main-panel">
+          <section class="command-strip">
+            <div class="project-field"><span class="field-prefix">项目文件夹</span><input id="projectFolder" value="" placeholder="输入项目绝对路径"><button id="openProject" class="quiet-button" title="打开资源管理器选择文件夹" aria-label="打开资源管理器选择文件夹">连接项目</button><button id="scanButton" class="quiet-button">快速扫描</button><button id="filePickerButton" class="quiet-button">添加文件</button><input id="filePicker" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp,.glb,.gltf,.obj,.json,.rwanim.json,.ini,.template" multiple hidden></div>
+            <div class="path-field"><span class="field-prefix">项目素材</span><input id="assetPath" value="" placeholder="assets/unit.png" spellcheck="false"><button id="loadAsset" class="primary-button">加载</button></div>
+            <div class="command-actions"><button id="exportButton" class="quiet-button">导出计划</button></div>
+          </section>
+          <section class="content-grid">
+            <div class="preview-column">
+              <div class="panel-heading"><div><span class="eyebrow" id="activeToolEyebrow">INSPECT</span><h1 id="activeToolTitle">素材检查</h1></div><div class="panel-actions"><span id="imageMeta" class="meta-text">未加载素材</span><div class="zoom-controls" aria-label="预览缩放"><button id="zoomOut" class="icon-button small" type="button" title="缩小" aria-label="缩小">−</button><span id="zoomLabel" class="zoom-label">100%</span><button id="zoomIn" class="icon-button small" type="button" title="放大" aria-label="放大">＋</button><button id="fitButton" class="icon-button small" title="适配预览" aria-label="适配预览">⌗</button></div></div></div>
+              <div class="canvas-frame" id="canvasFrame"><div class="canvas-grid"></div><canvas id="previewCanvas" width="900" height="520" style="object-fit:contain;object-position:center"></canvas><div id="effectCanvasTools" class="effect-canvas-tools" hidden role="toolbar" aria-label="Effect Canvas 直接操控"><div class="effect-canvas-modes"><button type="button" data-effect-manipulation="position" class="active">位置</button><button type="button" data-effect-manipulation="velocity">速度</button><button type="button" data-effect-manipulation="rotation">旋转</button><button type="button" data-effect-manipulation="scale">缩放</button><span id="effectCanvasReadout">拖动选框或调整数值</span></div><div class="effect-direct-values"><label>X<input id="effectDirectX" type="number" step="any" aria-label="Effect X 偏移"></label><label>Y<input id="effectDirectY" type="number" step="any" aria-label="Effect Y 偏移"></label><label>VX<input id="effectDirectSpeedX" type="number" step="any" aria-label="Effect X 速度"></label><label>VY<input id="effectDirectSpeedY" type="number" step="any" aria-label="Effect Y 速度"></label><label>角度<input id="effectDirectRotation" type="number" step="any" aria-label="Effect 角度"></label><label>起缩<input id="effectDirectScaleFrom" type="number" min="0" step="any" aria-label="Effect 起始缩放"></label><label>终缩<input id="effectDirectScaleTo" type="number" min="0" step="any" aria-label="Effect 结束缩放"></label><button id="effectDirectApply" class="effect-direct-apply" type="button" title="应用即时数值" aria-label="应用即时数值">✓</button></div></div><div class="canvas-empty" id="canvasEmpty"><span class="empty-glyph">＋</span><strong>加载一个素材开始</strong><small>输入项目内相对路径，或从工具栏选择操作</small></div><div class="canvas-readout" id="canvasReadout">0 × 0 px</div></div>
+              <div class="pseudo3d-workbench" id="pseudo3dWorkbench" hidden>
+                <div class="pseudo3d-preview-grid">
+                  <section class="pseudo3d-view"><div class="pseudo3d-view-head"><span>3D 模型</span><button id="pseudoResetView" class="icon-button tiny" title="重置视角" aria-label="重置视角">⌖</button></div><canvas id="pseudoModelCanvas"></canvas></section>
+                  <section class="pseudo3d-view"><div class="pseudo3d-view-head"><span>体素模型</span><span id="pseudoVoxelInfo">等待生成</span></div><canvas id="pseudoVoxelCanvas"></canvas></section>
+                </div>
+                <section class="pseudo3d-sprite-panel"><div class="pseudo3d-sprite-head"><span>切片精灵图</span><span id="pseudoSpriteInfo">0 层</span></div><div class="pseudo3d-sprite-stage"><canvas id="pseudoSpriteCanvas"></canvas></div><div class="pseudo3d-stats"><span id="pseudoSpriteSize">0 × 0 px</span><span id="pseudoFrameSize">帧 0 × 0</span></div></section>
+              </div>
+              <div class="timeline-panel" id="timelinePanel">
+                <div class="timeline-head"><span>时间轴</span><span id="timelineTime">00:00.000</span><select id="animationSelect" aria-label="动画选择"><option value="">未加载动画</option></select><div class="timeline-controls"><button class="icon-button tiny" id="undoButton" title="撤销" aria-label="撤销">↶</button><button class="icon-button tiny" id="redoButton" title="重做" aria-label="重做">↷</button><button class="icon-button tiny" id="playButton" title="播放" aria-label="播放">▶</button><button class="icon-button tiny" id="stopButton" title="停止" aria-label="停止">■</button><label class="range-label">速度 <input id="speedRange" type="range" min="0.25" max="2" step="0.25" value="1"></label></div></div>
+                <div class="motion-review-controls"><span id="decalControls" hidden><label><input type="checkbox" id="hideDecals">隐藏全部贴花</label><input id="hiddenDecalIds" aria-label="隐藏指定贴花" placeholder="隐藏名称，逗号分隔" size="16"></span><span>Agent 动态感知</span><label>精度<select id="motionReviewQuality" aria-label="Agent 动态感知精度"><option value="low">低</option><option value="medium" selected>中</option><option value="high">高</option><option value="extreme">极高</option><option value="max">最高</option></select></label><button id="motionReviewGenerate" class="quiet-button" type="button">生成故事板</button><button id="motionReviewSend" class="quiet-button" type="button">发送给 Agent</button><small id="motionReviewStatus">未生成</small></div>
+                <input id="timelineScrubber" class="timeline-scrubber" type="range" min="0" max="3" step="0.001" value="0" aria-label="动画时间">
+                <div class="timeline-ruler" id="timelineRuler"><span>0.0s</span><span>0.5s</span><span>1.0s</span><span>1.5s</span><span>2.0s</span><span>2.5s</span><span>3.0s</span></div>
+                <div class="timeline-tracks" id="timelineTracks"><div class="diagnostic-empty">加载动画后显示轨道</div></div>
+              </div>
+              <section class="effect-preview-panel" id="effectPreviewPanel" hidden>
+                <div class="effect-preview-head"><span>效果实时预览</span><span id="effectPreviewStatus">未加载效果</span></div>
+                <div class="effect-preview-controls">
+                  <label class="effect-select-label">单位 INI<select id="effectUnitSelect" aria-label="Effect INI 文件"><option value="">从扫描结果选择单位 INI</option></select></label>
+                  <label class="effect-select-label">效果<select id="effectSelect" aria-label="效果选择"><option value="">未读取 INI</option></select></label>
+                  <label class="effect-select-label">预览场景<select id="effectScenario" aria-label="Effect 预览场景"><option value="land">陆地</option></select></label>
+                  <button id="effectGenerate" class="quiet-button">读取 INI 效果</button>
+                  <button id="effectPlay" class="icon-button tiny" title="播放效果" aria-label="播放效果">▶</button>
+                  <button id="effectReplay" class="icon-button tiny" title="重播效果" aria-label="重播效果">↻</button>
+                  <button id="effectLoop" class="icon-button tiny" title="循环效果" aria-label="循环效果">∞</button>
+                  <button id="effectChain" class="icon-button tiny" title="播放连锁效果" aria-label="播放连锁效果">⛓</button>
+                  <label class="effect-toggle"><input id="effectShowUnitImage" type="checkbox">显示单位图像</label><label class="effect-toggle effect-handle-toggle"><input id="effectShowHandles" type="checkbox" checked>显示编辑控点</label>
+                  <label class="effect-team-color" title="预览队伍色">队伍色<input id="effectTeamColor" type="color" value="#3fa9f5" aria-label="预览队伍色"></label>
+                  <button id="effectReseed" class="icon-button tiny" title="重新采样随机效果" aria-label="重新采样随机效果">⚄</button>
+                  <label class="effect-mode-label">模式<select id="effectMode"><option value="play">播放</option><option value="replay">重播</option><option value="loop">循环</option><option value="chain">连锁</option></select></label>
+                </div>
+                <div class="effect-preview-meta"><span id="effectParticleCount">0 粒子</span><span id="effectSeedLabel">seed —</span><span id="effectChainInfo">无连锁</span></div>
+                <div class="effect-scene-meta"><span id="effectSceneBounds">范围未计算</span><span id="effectSceneCamera">镜头未计算</span><span id="effectSceneAssumptions" title="">0 项近似</span></div>
+                <div class="effect-scenario-assumptions"><span class="status-chip">预览假设</span><span id="effectScenarioAssumptions">位于陆地 · 屏幕内 · 无战争迷雾 · 附着单位存活；不代表真实引擎状态</span></div>
+                <div class="effect-reference-list" id="effectReferenceList">选择效果后显示 INI 引用来源</div>
+                <details class="effect-trace-panel" open><summary>链执行调试器 <span id="effectTraceCount">0 事件</span></summary><div id="effectTraceList" class="effect-trace-list"><div class="diagnostic-empty">加载效果后显示触发轨迹</div></div></details>
+              </section>
+            </div>
+            <aside class="inspector-column">
+              <div class="inspector-section collaboration-section"><div class="section-title"><span>协作通道</span><span id="agentChannelStatus" class="status-chip">CLI 待连接</span></div><div class="channel-grid"><div><span>Agent 控制</span><strong>CLI</strong></div><div><span>GUI 角色</span><strong>预览 / 审核</strong></div></div><div class="cli-command"><code id="cliCommand">rwmod project visual inspect --project &lt;project&gt; --json</code><button id="copyCliCommand" class="quiet-button">复制 CLI</button></div><div class="collaboration-actions"><button id="sendSnapshotButton" class="wide-button" type="button">发送窗口截图</button><button id="pauseAgentButton" class="wide-button pause-button" type="button">暂停 agent 操作</button></div><small id="snapshotStatus" class="snapshot-status">多模态 agent 可读取本会话追加截图</small></div>
+              <div class="inspector-section attachment-section"><div class="section-title"><span>本次修改素材</span><span id="attachmentCount">0</span></div><div id="attachmentList" class="attachment-list"><div class="diagnostic-empty">尚未添加文件</div></div></div>
+              <div class="inspector-section activity-section"><div class="section-title"><span>Agent 活动</span><span id="activityCount">0</span></div><div id="activityList" class="activity-list"><div class="diagnostic-empty">暂无 CLI 操作</div></div></div>
+              <div class="inspector-section operation-section"><div class="section-title"><span>当前操作</span><span id="operationStatus" class="status-chip">READY</span></div><p id="operationDescription">读取素材头信息、尺寸、格式和可用消费者。</p><button id="runOperation" class="wide-button">本地预览素材检查 <span>↗</span></button></div>
+              <div class="inspector-section effect-editor-section" id="effectEditor" hidden>
+                <div class="section-title"><span>Effect 属性</span><span id="effectEditStatus" class="status-chip">SYNCED</span></div>
+                <div class="effect-create-row"><input id="newEffectName" type="text" maxlength="128" placeholder="新效果名称"><button id="createEffect" class="quiet-button" type="button">新建</button></div>
+                <button id="effectAddFile" class="quiet-button effect-asset-button" type="button">添加贴图文件</button>
+                <div class="effect-atlas-editor"><div class="section-title"><span>图集帧检查器</span><span id="effectAtlasInfo">未加载贴图</span></div><div class="effect-atlas-stage"><canvas id="effectAtlasCanvas" width="256" height="128"></canvas></div><label class="effect-atlas-frame">当前帧 <input id="effectAtlasFrame" type="range" min="0" max="0" step="1" value="0"><output id="effectAtlasFrameValue">0</output></label><div class="effect-atlas-grid"><label>帧宽<input id="effectAtlasFrameWidth" type="number" min="1" step="1"></label><label>帧高<input id="effectAtlasFrameHeight" type="number" min="1" step="1"></label><label>总帧<input id="effectAtlasTotalFrames" type="number" min="1" step="1"></label><label>锚点 Y<input id="effectAtlasAnchorY" type="number" min="0" max="1" step="0.01"></label></div><small id="effectAtlasRandomRange">随机起始范围 —</small><button id="applyEffectAtlas" class="quiet-button" type="button">应用图集字段</button></div>
+                <div id="effectPropertyGroups" class="effect-property-groups"><div class="diagnostic-empty">加载 Effect 后显示共享字段</div></div>
+                <datalist id="effectAssetOptions"></datalist>
+                <details id="effectRawFields" class="effect-field-group"><summary><span>原文条目 · 重复键 / 未知字段</span><small id="effectRawCount">0 项</small></summary><p>逐项编辑字段名和值；编号与 Agent 的 occurrence 相同。删除只移除选中条目，其它重复值和注释保留。</p><div id="effectRawList"></div><button id="addEffectRawField" class="quiet-button" type="button">添加原文字段</button></details>
+                <div class="effect-chain-editor">
+                  <div class="section-title"><span>Effect 链</span><span class="effect-chain-actions"><button id="effectChainDeleteSelected" class="effect-chain-icon" type="button" title="批量删除选中节点" aria-label="批量删除选中节点">⌫</button><button id="effectChainAdd" class="effect-chain-icon" type="button" title="添加到当前链字段项" aria-label="添加到当前链字段项">＋</button><button id="effectChainAddOccurrence" class="effect-chain-icon" type="button" title="新增链字段项" aria-label="新增链字段项">⊕</button></span></div>
+                  <div id="effectChainList" class="effect-chain-list"><div class="diagnostic-empty">当前 Effect 没有生成链</div></div>
+                </div>
+                <div class="effect-assumption-editor">
+                  <div class="section-title"><span>LogicBoolean 预览假设</span><span class="status-chip">不改源码</span></div>
+                  <small>仅决定本次静态预览分支，不代表引擎运行时结果。</small>
+                  <div id="effectLogicOverrides" class="effect-logic-overrides"><div class="diagnostic-empty">当前 Effect 没有动态条件</div></div>
+                </div>
+                <div class="effect-editor-actions"><button id="applyEffectFields" class="wide-button" type="button">预览字段修改</button><button id="addEffectPlan" class="quiet-button" type="button">加入计划审核</button></div>
+                <div class="effect-transaction-actions"><span id="effectRevision">未连接</span><button id="confirmEffectEdit" class="wide-button" type="button" disabled>确认修改</button><button id="cancelEffectEdit" class="quiet-button" type="button" disabled>取消预览</button></div>
+                <div id="effectConflict" class="diagnostic-item" role="status" hidden></div>
+                <div class="effect-conflict-actions"><button id="retryEffectEdit" class="quiet-button" type="button" hidden>基于最新草稿预览</button><button id="readSharedEffect" class="quiet-button" type="button" hidden>载入共享版本</button></div>
+                <details class="effect-session-menu"><summary>草稿操作</summary><button id="reloadEffectSession" class="quiet-button" type="button">丢弃共享修改并读取磁盘</button><button id="closeEffectSession" class="quiet-button" type="button">关闭此文件草稿</button></details>
+              </div>
+              <div class="inspector-section"><div class="section-title">参数</div><div id="parameterForm" class="parameter-form"><label>Alpha 阈值<input id="alphaInput" type="number" value="10" min="0" max="255"></label><label>合并距离<input id="mergeInput" type="number" value="5" min="0" max="256"></label><label>队伍色阈值<input id="thresholdInput" type="number" value="50" min="0" max="150"></label><label class="json-label">变换/计划定义<textarea id="operationJson" spellcheck="false" placeholder='transform: [{"op":"flip","axis":"x"}]&#10;plan: {"operations":[]}'></textarea></label></div></div>
+              <div class="inspector-section pseudo3d-controls" id="pseudo3dControls" hidden><div class="section-title"><span>体素切片</span><span id="pseudoEngineStatus" class="status-chip">READY</span></div><div class="pseudo3d-source-actions"><button id="pseudoModelButton" class="quiet-button">选择模型</button><input id="pseudoModelInput" type="file" accept=".glb,.gltf,.obj" hidden><button id="pseudoTextureButton" class="quiet-button">选择贴图</button><input id="pseudoTextureInput" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" hidden></div><div class="pseudo3d-source-status"><span id="pseudoModelStatus">使用项目素材路径</span><span id="pseudoTextureStatus">未覆盖贴图</span></div><label class="pseudo3d-field">项目贴图路径<input id="pseudoTexturePath" type="text" placeholder="可选 assets/model.png"></label><label class="pseudo3d-field">体素分辨率<input id="pseudoResolution" type="number" min="1" max="1000" value="128"></label><input id="pseudoResolutionRange" class="pseudo3d-range" type="range" min="32" max="256" step="32" value="128" aria-label="体素分辨率"><div class="pseudo3d-axis" role="group" aria-label="精灵图切片方向"><button type="button" data-axis="x">X 轴</button><button type="button" data-axis="y" class="active">Y 轴</button><button type="button" data-axis="z">Z 轴</button></div><div class="pseudo3d-transform-actions"><button id="pseudoRotateLeft" class="icon-button" title="左转 90 度" aria-label="左转 90 度">↶</button><button id="pseudoRotateRight" class="icon-button" title="右转 90 度" aria-label="右转 90 度">↷</button><button id="pseudoFlipH" class="icon-button" title="水平镜像" aria-label="水平镜像">↔</button><button id="pseudoFlipV" class="icon-button" title="垂直镜像" aria-label="垂直镜像">↕</button><button id="pseudoReverse" class="icon-button" title="切片逆序" aria-label="切片逆序">⇅</button></div><label class="pseudo3d-field">贴图名<input id="pseudoTextureName" type="text" value="伪3D"></label><div class="pseudo3d-progress"><span id="pseudoProgressLabel">等待生成</span><span id="pseudoProgressValue">0%</span><i id="pseudoProgressFill"></i></div><button id="pseudoGenerate" class="wide-button">生成伪 3D</button><div class="pseudo3d-output-actions"><button id="pseudoExport" class="quiet-button" disabled>导出 PNG</button><button id="pseudoAddToPlan" class="quiet-button" disabled>加入本次修改</button></div><label class="json-label">decal 配置代码<textarea id="pseudoCode" readonly spellcheck="false"></textarea></label><button id="pseudoCopyCode" class="quiet-button" disabled>复制代码</button></div>
+              <div class="inspector-section scan-section"><div class="section-title">项目扫描 <span id="scanCounts">0 文件 / 0 素材</span></div><input id="scanFilter" class="scan-filter" placeholder="筛选目录或文件" spellcheck="false"><div class="scan-list" id="scanList"><div class="diagnostic-empty">等待快速扫描</div></div></div>
+              <div class="inspector-section code-section" id="codeSection"><div class="section-title"><span id="codeSectionTitle">动画代码</span><span id="codeStatus" class="status-chip">SYNCED</span></div><textarea id="animationCode" spellcheck="false" placeholder="{\n  &quot;schemaVersion&quot;: &quot;1.0.0&quot;,\n  &quot;animations&quot;: []\n}"></textarea><div class="code-actions"><button id="applyCode" class="quiet-button">应用解析</button><button id="copyCode" class="quiet-button">复制</button></div></div>
+              <div class="inspector-section effect-diff-section" id="effectDiffSection" hidden><div class="section-title"><span>Effect 修改差异</span><span id="effectDiffCount" class="status-chip">0 项</span></div><details open><summary>原文</summary><pre id="effectOriginalCode">尚未加载</pre></details><details open><summary>更新后源码</summary><pre id="effectUpdatedCode">尚未加载</pre></details><details open><summary>ChangePlan 操作</summary><pre id="effectPlanOperations">[]</pre></details></div>
+              <div class="inspector-section component-section" id="componentEditor" hidden><div class="section-title"><span>组件树</span><span id="componentCount">0</span></div><div id="componentList" class="component-list"><div class="diagnostic-empty">加载单位后显示组件</div></div><label class="component-mode">坐标<select id="componentCoordinateMode"><option value="local">局部</option><option value="world">世界</option></select></label><div class="component-values"><label>X<input id="componentX" type="number" step="0.1"></label><label>Y<input id="componentY" type="number" step="0.1"></label><label>角度<input id="componentRotation" type="number" step="1"></label><label>缩放 X<input id="componentScaleX" type="number" min="0" step="0.05"></label><label>缩放 Y<input id="componentScaleY" type="number" min="0" step="0.05"></label></div><small id="componentWorldStatus">选择组件后显示坐标</small><div class="component-actions"><button id="applyComponent" class="wide-button" type="button">应用组件值</button><button id="cancelComponent" class="quiet-button" type="button">取消预览</button></div></div>
+              <div class="inspector-section keyframe-section" id="keyframeEditor"><div class="section-title"><span>关键帧编辑</span><span id="keyframeStatus" class="status-chip">未选择</span></div><div class="keyframe-actions"><button id="addTrack" class="quiet-button" type="button">新增轨道</button><button id="removeTrack" class="quiet-button" type="button">删除轨道</button><button id="addKeyframe" class="quiet-button">添加关键帧</button><button id="deleteKeyframe" class="quiet-button">删除关键帧</button></div><label class="keyframe-target">轨道<select id="trackSelect"><option value="">未选择</option></select></label><div class="timeline-edit-options"><label><input id="timelineSnap" type="checkbox" checked>吸附</label><label>步长<input id="timelineSnapStep" type="number" min="0.001" max="60" step="0.001" value="0.05"></label><label>精度<select id="timelinePrecision"><option value="1">粗调</option><option value="0.2" selected>细调</option><option value="0.05">精调</option></select></label></div><label class="keyframe-target">源码时间（秒）<input id="keyframeTime" type="number" min="0" max="1800" step="0.001" value="0"></label><small id="keyframeTimeDomain" class="keyframe-time-domain">源码时间</small><label class="json-label">关键帧值<textarea id="keyframeValues" spellcheck="false" placeholder='{"x":0,"y":0,"rotation":0}'></textarea></label><button id="applyKeyframe" class="wide-button">应用关键帧</button><details class="keyframe-batch" open><summary>批量关键帧 <span id="keyframeBatchCount">0 项</span></summary><div id="keyframeBatchList" class="keyframe-batch-list"></div><div class="keyframe-batch-actions"><label>偏移秒<input id="keyframeBatchDelta" type="number" step="0.05" value="0.05"></label><button id="moveKeyframes" class="quiet-button" type="button">批量偏移</button><button id="removeKeyframes" class="quiet-button" type="button">删除所选</button></div></details><div class="animation-session-status"><span id="animationRevision">未连接</span><span id="animationSyncStatus" class="status-chip">SYNCED</span></div><div id="animationConflict" class="diagnostic-item" role="status" hidden></div><div class="animation-conflict-actions"><button id="retryAnimationEdit" class="quiet-button" type="button" hidden>基于最新草稿重试</button><button id="readSharedAnimation" class="quiet-button" type="button" hidden>载入共享版本</button></div></div>
+              <div class="inspector-section diagnostic-section"><div class="section-title">诊断 <span id="diagnosticCount">0</span></div><div id="diagnosticList" class="diagnostic-list"><div class="diagnostic-empty">没有待处理诊断</div></div></div>
+              <div class="inspector-section plan-summary"><div class="section-title">计划状态</div><div class="plan-row"><span>变更文件</span><strong id="changedFiles">0</strong></div><div class="plan-row"><span>待审核产物</span><strong id="artifactCount">0</strong></div><div class="plan-row"><span>源哈希</span><code id="sourceHash">—</code></div><details id="planFileReview" class="effect-diff-section" hidden><summary>逐文件差异</summary><label>变更文件 <select id="planDiffPath"></select></label><pre id="planDiffText"></pre></details></div>
+            </aside>
+          </section>
+        </main>
+      </div>
+      <dialog id="spriteWorkbench" class="sprite-workbench" aria-labelledby="spriteTitle">
+        <header class="sprite-heading">
+          <h2 id="spriteTitle">贴图工作台</h2>
+          <nav aria-label="工作台视图">
+            <button aria-pressed="true" data-sprite-view="spriteEdit">贴图处理</button>
+            <button aria-pressed="false" data-sprite-view="spriteBoard">像素画板</button>
+            <button aria-pressed="false" data-sprite-view="spriteRefs">参考图库</button>
+            <button aria-pressed="false" data-sprite-view="spriteCheck">原版对照</button>
+          </nav>
+          <button class="icon-button" type="button" id="spriteClose" aria-label="关闭贴图工作台">×</button>
+        </header>
+        <div class="sprite-toolbar">
+          <label>预览比例<select id="spriteZoom"><option value="fit">适合窗口</option><option value="1">原尺寸</option><option value="2">2 倍</option><option value="4">4 倍</option><option value="8">8 倍</option><option value="16">16 倍</option></select></label>
+          <label>背景<select id="spriteBg"><option value="grid">透明网格</option><option value="black">黑色</option><option value="white">白色</option></select></label>
+          <span>最近邻显示 · 不改变素材尺寸</span>
+        </div>
+        <fieldset id="spriteBody">
+          <section id="spriteBoard" hidden>
+            <div class="sprite-row">
+              <label>草稿<select id="boardList"><option value="">选择画板</option></select></label>
+              <button class="quiet-button" id="boardRefresh">刷新</button>
+              <input id="boardName" maxlength="80" placeholder="新画板名称" aria-label="新画板名称">
+              <label>宽<input type="number" id="boardWidth" min="1" max="16384" value="32"></label>
+              <label>高<input type="number" id="boardHeight" min="1" max="16384" value="32"></label>
+              <button class="primary-button" id="boardNew">新建透明画板</button>
+              <button class="quiet-button" id="boardFrom">从原稿或候选新建</button>
+              <label>拆分列数<input id="boardCols" type="number" min="1" max="256" value="1" title="导入多帧 PNG 时设置列数"></label>
+              <label>总帧数<input id="boardCount" type="number" min="1" max="256" placeholder="同列数"></label>
+            </div>
+            <div class="sprite-row sprite-actions">
+              <label>工具<select id="boardTool"><option value="pen">铅笔</option><option value="anchor">放置锚点</option><option value="move">拖移图层</option><option value="erase">橡皮</option><option value="pick">取色</option><option value="fill">填充</option><option value="line">直线</option><option value="rect">实心矩形</option><option value="ellipse">椭圆</option></select></label>
+              <label>颜色<input type="color" id="boardColor" value="#43d6bd"></label>
+              <label>Alpha<input type="number" min="0" max="255" required id="boardAlpha" value="255"></label>
+              <label><input type="checkbox" id="boardGrid" checked>网格</label>
+              <button class="quiet-button" id="boardUndo" disabled>撤销</button>
+              <button class="quiet-button" id="boardRedo" disabled>重做</button>
+              <label><input type="checkbox" id="boardSheet">导出图集</label>
+              <button class="quiet-button" id="boardSave" disabled>下载 PNG</button>
+              <button class="primary-button" id="boardUse" disabled>导出至贴图处理</button>
+            </div>
+            <div id="boardTimeline" hidden>
+              <div class="sprite-row sprite-actions">
+                <label>图层<select id="boardLayer"></select></label>
+                <button id="layerNew" class="quiet-button">新增层</button>
+                <label><input id="boardSolo" type="checkbox">独显</label>
+                <label title="青色为前帧，橙色为后帧，紫色为两者重叠"><input id="boardOnion" type="checkbox">洋葱皮</label>
+                <button id="framePlay" class="quiet-button">播放</button>
+                <label>时间轴<select id="boardFrame"></select></label>
+                <button id="frameNew" class="quiet-button">空白帧</button>
+                <button id="frameCopy" class="quiet-button">复制帧</button>
+                <label>毫秒<input type="number" min="1" max="60000" id="frameMs"></label>
+                <button class="quiet-button" id="frameSet">设时长</button>
+              </div>
+              <details id="templateRules"><summary>分件模板 · 保存与复用</summary>
+                <div class="sprite-row">
+                  <label>模板名<input id="templateName" maxlength="80" placeholder="新模板名称"></label>
+                  <label><input type="checkbox" id="templateLayer">仅当前层</label>
+                  <button class="quiet-button" id="templateSave">保存全部帧</button>
+                </div>
+                <div class="sprite-row">
+                  <label>已有模板<select id="templateList"></select></label>
+                  <button class="quiet-button" id="templateClone">按上方名称新建画板</button>
+                  <button class="quiet-button" id="templateInsert">插入当前层上方</button>
+                  <span id="templateInfo" class="sprite-hint"></span>
+                </div>
+              </details>
+              <details id="reviewRules"><summary>局部差异与多方案试画</summary>
+                <div class="sprite-row">
+                  <button class="quiet-button" id="diffLast">对比上一步</button>
+                  <label><input id="diffAuto" type="checkbox">每次绘制后对比</label>
+                  <label>限制区域<input id="diffRegion" placeholder="x,y,宽,高，可留空"></label>
+                  <span class="sprite-hint">原稿 / 修改后 / 变化标记　绿为新增，红为移除，黄为改色</span>
+                </div>
+                <div class="sprite-row">
+                  <button class="quiet-button" id="variantFill">以当前色生成换色方案</button>
+                  <button class="primary-button" id="variantPreview">并排试画</button>
+                  <span class="sprite-hint">从同一基线比较 2 至 6 组指令，选定后才写入历史。</span>
+                </div>
+                <textarea id="variantCode" rows="3" spellcheck="false" aria-label="试画方案 JSON" placeholder="粘贴包含 label 和 operations 的 JSON 数组，或点击上方按钮生成"></textarea>
+                <div id="reviewOutput" hidden>
+                  <div class="sprite-row" id="reviewLabels"></div>
+                  <div class="review-strips" id="reviewStrips"></div>
+                </div>
+              </details>
+              <details id="assemblyRules"><summary>联动装配 · 临时分件或现有单位</summary>
+                <div class="sprite-row">
+                  <label>装配来源<select id="assemblyMode"><option value="unit">已有 INI</option><option value="parts">临时分件</option></select></label>
+                  <label>偏转角度<input id="assemblyAngles" value="0,45,90" size="12"></label>
+                  <label>预览尺寸<input type="number" id="assemblySize" min="1" max="1024" placeholder="自动"></label>
+                  <label>车体帧<input type="number" id="assemblyFrame" min="0" placeholder="跟随"></label>
+                  <button class="quiet-button" id="assemblyLoad" title="读取项目的 .rwmod/pixel-boards/assembly.json">读取项目配置</button>
+                </div>
+                <div id="assemblyExisting">
+                  <div class="sprite-row"><label class="sprite-wide">单位路径<input id="assemblyUnit" placeholder="hive.ini"></label></div>
+                  <div class="sprite-row"><label class="sprite-wide">分件绑定<textarea id="assemblyBindings" rows="2" placeholder="INI 图片引用=画板名称，每行一项"></textarea></label></div>
+                </div>
+                <div id="assemblyDraft" hidden>
+                  <div class="sprite-row">
+                    <label>画板<select id="partBoard"></select></label>
+                    <label>用途<select id="partRole"><option value="body">本体</option><option value="turret">旋转部件</option><option value="decal">装饰</option><option value="asset">单独导图</option></select></label>
+                    <button class="quiet-button" id="partAdd">添加分件</button>
+                  </div>
+                  <div id="partRows"></div>
+                  <span class="sprite-hint">挂点以本体中心为原点，向右、向上为正。锚点使用分件左上角坐标，留空取中心。</span>
+                </div>
+                <div class="sprite-row">
+                  <button class="primary-button" id="assemblyConnect">开启联动</button>
+                  <button class="quiet-button" id="assemblyStop">断开</button>
+                  <button class="quiet-button" id="partsExport" hidden>批量导出 PNG</button>
+                </div>
+                <label id="draftSource" hidden>视觉配置草稿<textarea id="draftIni" readonly rows="6"></textarea></label>
+                <div id="partsOutput" hidden>
+                  <pre id="partsFiles"></pre>
+                  <label>计划输入 · 尚未应用<textarea id="partsJson" readonly rows="5"></textarea></label>
+                </div>
+              </details>
+              <details id="boardOptions"><summary>图层管理、帧排序与几何变换</summary>
+                <div class="sprite-row">
+                  <label>层名<input id="layerName" maxlength="80" size="12"></label>
+                  <label>不透明度 %<input type="number" min="0" max="100" id="layerOpacity"></label>
+                  <label><input type="checkbox" id="layerVisible">可见</label>
+                  <button id="layerSet" class="quiet-button">更新层</button>
+                  <button id="layerCopy" class="quiet-button">复制层</button>
+                  <button id="layerUp" class="quiet-button">上移</button><button id="layerDown" class="quiet-button">下移</button>
+                  <button id="layerDelete" class="quiet-button">删除层</button>
+                </div>
+                <div class="sprite-row">
+                  <label>锚点 X<input id="pivotX" type="number" step="0.5"></label>
+                  <label>Y<input id="pivotY" type="number" step="0.5"></label>
+                  <button id="pivotSet" class="quiet-button">设置锚点</button>
+                  <label>顺时针 °<input id="boardDegrees" type="number" value="90"></label>
+                  <button id="boardRotate" class="quiet-button">旋转</button>
+                  <label><input id="boardAll" type="checkbox">移动与旋转应用到所有帧</label>
+                </div>
+                <div class="sprite-row">
+                  <label>偏移 X<input id="boardDX" type="number" value="0"></label>
+                  <label>Y<input id="boardDY" type="number" value="0"></label>
+                  <button id="boardMove" class="quiet-button">移动像素</button>
+                  <button id="boardResize" class="quiet-button">按上方宽高调整画布</button>
+                  <label><input id="boardClip" type="checkbox">允许裁切</label>
+                  <button id="frameLeft" class="quiet-button">帧前移</button><button id="frameRight" class="quiet-button">帧后移</button><button id="frameDelete" class="quiet-button">删除帧</button>
+                </div>
+              </details>
+            </div>
+            <div class="sprite-pair board-layout">
+              <figure>
+                <figcaption><span id="boardTitle">新建画板或选择 Agent 的草稿</span><span class="sprite-hint" id="boardCursor"></span></figcaption>
+                <div id="boardStage" class="sprite-stage"><div id="boardPaper" hidden><canvas id="boardCanvas" aria-label="像素画布"></canvas><span id="boardPivot" hidden></span><span id="boardSpot" hidden></span></div></div>
+                <div class="sprite-stats" id="onionLegend" hidden>前帧 · 青　 后帧 · 橙　 重叠 · 紫　 仅预览，取色读取当前帧</div>
+                <div id="boardStats" class="sprite-stats">项目内自动保存。每次落笔可撤销，右键取色。</div>
+              </figure>
+              <figure>
+                <div id="assemblyPanel" hidden>
+                  <div class="sprite-row"><strong>联动装配</strong><span class="sprite-hint" id="assemblyTitle"></span></div>
+                  <canvas id="assemblyCanvas" aria-label="各角度的合成单位"></canvas>
+                  <div class="sprite-hint" id="assemblyStatus"></div>
+                </div>
+                <div class="board-whole"><canvas id="boardWhole" hidden aria-label="当前帧合成整图"></canvas><span>合成整图<br><small id="boardSize"></small></span></div>
+                <div id="boardPalette" hidden>
+                  <div class="sprite-row">
+                    <strong id="paletteCount">画板色板</strong>
+                    <select aria-label="色板模式" id="paletteMode">
+                      <option value="warn">提示用色</option><option value="strict">仅用色板</option><option value="free">自由绘制</option>
+                    </select>
+                  </div>
+                  <div class="sprite-row" id="paletteKeys"></div>
+                  <div class="sprite-row">
+                    <button id="paletteAdd" class="quiet-button" title="加入当前画笔颜色与透明度">加入当前色</button>
+                    <button id="paletteRemove" class="quiet-button" title="移除当前颜色，保留已绘像素">移除当前色</button>
+                  </div>
+                  <details id="paletteImport"><summary>从一张或多张参考图取色</summary>
+                    <textarea id="palettePaths" aria-label="参考图片列表" rows="3" placeholder="每行一个项目相对路径&#10;图库路径加 library: 前缀"></textarea>
+                    <div class="sprite-row">
+                      <label>聚类色数<input id="paletteClusters" type="number" min="2" max="64" placeholder="原色"></label>
+                      <button id="paletteSample" class="quiet-button">预览色卡</button>
+                    </div>
+                    <div id="paletteSampleColors" class="sprite-row"></div>
+                    <div class="sprite-row">
+                      <button id="paletteMerge" class="quiet-button">合并取色</button>
+                      <button id="paletteFiles" class="quiet-button" title="PNG 原件会导入本项目草稿区">导入 PNG 取色</button>
+                      <input id="paletteUpload" type="file" accept="image/png" multiple hidden>
+                    </div>
+                    <div class="sprite-hint">也可在参考图库中收集图片。导入本地 PNG 会在项目草稿区保留原件。</div>
+                  </details>
+                  <div id="paletteIssues" aria-live="polite"></div>
+                </div>
+                <figcaption>画面常用色 · 点击取色</figcaption>
+                <div id="boardSwatches" class="sprite-row"></div>
+                <figcaption>字符图与图块</figcaption>
+                <pre id="boardMap" tabindex="0">通过 visual_pixel_board 或 CLI 创建、查看与修改同一画板。</pre>
+              </figure>
+            </div>
+          </section>
+          <section id="spriteEdit">
+            <div class="sprite-row">
+              <input class="sprite-wide" id="spritePath" list="spriteProjectFiles" placeholder="项目内 PNG 路径" aria-label="项目内 PNG 路径" spellcheck="false">
+              <datalist id="spriteProjectFiles"></datalist>
+              <button id="spriteLoad" class="quiet-button">读取项目 PNG</button>
+              <button id="spriteImport" class="quiet-button">导入本地 PNG</button>
+              <input type="file" accept="image/png" id="spriteFile" hidden>
+            </div>
+            <div class="sprite-row sprite-actions">
+              <button class="quiet-button" id="spriteClean" disabled>清理全透明像素</button>
+              <label>像素网格<select id="spriteGrid"><option value="full">自动检测</option><option value="fast">快速检测</option><option value="target">指定尺寸</option></select></label>
+              <span id="spriteSize" hidden><input id="spriteW" type="number" min="1" step="1" placeholder="宽" aria-label="目标宽度"> × <input id="spriteH" type="number" min="1" step="1" placeholder="高" aria-label="目标高度"></span>
+              <button class="quiet-button" id="spriteRepair" disabled>生成修复候选</button>
+              <span class="sprite-hint">从原稿生成，单帧贴图适用</span>
+            </div>
+            <div class="sprite-pair">
+              <figure><figcaption id="spriteOriginalTitle">原稿</figcaption><div class="sprite-stage" id="spriteOriginal">读取或导入一张 PNG</div><div class="sprite-stats" id="spriteOriginalStats"></div></figure>
+              <figure><figcaption><label>候选<select id="spriteSelect" disabled><option>还没有候选</option></select></label><button class="quiet-button" id="spriteSave" disabled>下载 PNG</button></figcaption><div class="sprite-stage" id="spriteResult">可生成多个候选并切换对比</div><div class="sprite-stats" id="spriteResultStats"></div></figure>
+            </div>
+            <p id="spriteNotes" class="sprite-note">清理只清零完全透明位置的 RGB，不会抠图、裁边或移动锚点。</p>
+            <div class="sprite-row sprite-footer">
+              <label class="sprite-wide">替换目标<input id="spriteTarget" placeholder="当前项目中已有的 PNG" list="spriteProjectFiles" spellcheck="false"></label>
+              <button id="spriteStage" class="primary-button" disabled>加入替换计划并审核</button>
+            </div>
+          </section>
+          <section id="spriteRefs" hidden>
+            <form id="spriteSearch" class="sprite-row">
+              <select id="spriteSource" aria-label="参考来源"><option value="project">当前项目</option><option value="library">本地参考库</option></select>
+              <select id="spriteKind" aria-label="素材类别"><option value="unit">单位</option><option value="image">图片</option></select>
+              <input id="spriteQuery" class="sprite-wide" placeholder="名称或路径" aria-label="搜索参考图">
+              <button class="primary-button">查找</button>
+            </form>
+            <div class="sprite-library">
+              <div class="sprite-list"><div id="spriteItems"></div><div class="sprite-row"><button id="spritePrev" class="quiet-button" disabled>上一页</button><span id="spritePage">—</span><button id="spriteNext" class="quiet-button" disabled>下一页</button></div></div>
+              <figure><figcaption><span id="spriteRefTitle">只读预览</span><button id="paletteQueue" class="quiet-button" disabled>加入画板取色列表</button></figcaption><div id="spriteRefImage" class="sprite-stage">从左侧选择参考</div><div id="spriteRefStats" class="sprite-stats"></div></figure>
+            </div>
+          </section>
+          <section id="spriteCheck" hidden>
+            <div class="sprite-row">
+              <button id="spriteEngineButton" class="quiet-button">导入原版 PNG</button><input type="file" accept="image/png" multiple hidden id="spriteEngineFiles">
+              <button id="spritePreviewButton" class="quiet-button">导入预览 PNG</button><input type="file" accept="image/png" multiple hidden id="spritePreviewFiles">
+              <button id="spriteCapture" class="quiet-button">取当前单位帧</button>
+              <label>帧<select id="spriteFrame" disabled><option>—</option></select></label>
+              <button id="spriteCompare" class="primary-button" disabled>计算差异</button>
+            </div>
+            <p class="sprite-hint" id="spriteCheckHint">两组 PNG 按文件名自然排序，逐帧配对。以原版引擎实测为准。</p>
+            <div class="sprite-pair sprite-triple">
+              <figure><figcaption id="spriteEngineTitle">原版引擎</figcaption><div id="spriteEngine" class="sprite-stage">导入引擎实测帧</div></figure>
+              <figure><figcaption id="spritePreviewTitle">视觉扩展</figcaption><div id="spritePreview" class="sprite-stage">读取单位帧或导入预览图</div></figure>
+              <figure><figcaption>像素差异</figcaption><div id="spriteDiff" class="sprite-stage">等待对照</div></figure>
+            </div>
+            <div id="spriteMetrics" class="sprite-stats"></div>
+          </section>
+        </fieldset>
+        <div id="spriteStatus" role="status" aria-live="polite"></div>
+      </dialog>
+      <dialog id="motionReviewDialog" class="motion-review-dialog" aria-labelledby="motionReviewTitle"><div class="motion-review-head"><strong id="motionReviewTitle">Agent 动态感知故事板</strong><button class="icon-button small" type="button" id="motionReviewClose" title="关闭" aria-label="关闭">×</button></div><img id="motionReviewImage" alt="完整动画或 Effect 时间接触表"><div class="motion-review-footer"><span id="motionReviewInfo">尚未生成</span><button id="motionReviewDialogSend" class="primary-button" type="button">发送给 Agent</button></div></dialog>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

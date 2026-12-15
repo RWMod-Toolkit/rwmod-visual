@@ -1,0 +1,16 @@
+@rwmod/visual
+Copyright 2026 rwmod-toolkit contributors
+
+视觉语义参考 Rusted Warfare eXtension（RWX），上游项目见 https://github.com/yomi2539/RWX 。
+参考范围包括 AnimationConfig、Decal、ImageStack、Effect 与关键帧的公开行为；本扩展未复制该仓库源码，源代码按本目录 LICENSE 发布。
+第三方依赖（包括可选 sharp）保留各自版权与许可证。
+
+Three.js 0.160.0
+Copyright 2010-2023 Three.js Authors
+许可证：MIT
+用途：GUI 中的 GLB/GLTF/OBJ 模型与体素双视图预览。
+
+html2canvas 1.4.1
+Copyright (c) 2012 Niklas von Hertzen
+许可证：MIT
+用途：由当前 GUI 原位生成多模态 agent 可读取的窗口截图。

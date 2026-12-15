@@ -1,0 +1,16 @@
+node_modules/
+.local/
+dist/
+release/
+.release-*/
+*.tsbuildinfo
+.codegraph/
+.playwright-cli/
+output/
+native/*.node
+
+# 编辑器与系统文件
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
