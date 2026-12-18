@@ -1,6 +1,7 @@
 import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
-import { decodeRasterFile } from "./codec.js";
+import { createHash } from "node:crypto";
+import { decodeRasterBuffer } from "./codec.js";
 import { evaluateStaticLogicBoolean, interpolateAnimation, interpolateAnimationAtSource, parseAnimationIni } from "./animation.js";
 import { builtinEffectDefinition, parseEffectDefinitions, parseEffectIdentifier, type EffectDefinition } from "./effects.js";
 import { flipRgba, compositeRgba, createRgbaImage, cropRgba, rectFromBounds, resizeRgbaNearest, rotateRgba } from "./pixels.js";
@@ -690,16 +691,24 @@ export async function renderUnitVisual(projectRoot: string, unitPath: string, op
         diagnostics.push(diagnostic("info", "RWMOD_VISUAL_OFFICIAL_ASSET_FALLBACK", `对象图像使用官方素材：${rawImage}`, { object: `${object.kind}:${object.id ?? ""}` }));
       }
     }
-    const fileInfo = await stat(path).catch(() => undefined);
-    const cacheKey = `${path}\0${fileInfo?.mtimeMs ?? 0}\0${fileInfo?.size ?? 0}`;
-    for (const key of options.imageCache?.keys() ?? []) if (key !== cacheKey && key.startsWith(`${path}\0`)) options.imageCache?.delete(key);
-    let image = options.imageCache?.get(cacheKey);
-    if (image === undefined) {
-      try { image = (await decodeRasterFile(path)).image; options.imageCache?.set(cacheKey, image); if (options.imageCache !== undefined && options.imageCache.size > MAX_UNIT_IMAGE_COUNT * 4) options.imageCache.delete(options.imageCache.keys().next().value as string); }
-      catch (error) { diagnostics.push(diagnostic("warning", "RWMOD_VISUAL_IMAGE_DECODE_FAILED", `无法解码对象图像：${rawImage}`, { message: error instanceof Error ? error.message : String(error) })); return undefined; }
+    try {
+      // 编辑器可能保留文件大小和时间戳。摘要与解码使用同一份字节，防止并发替换后键与像素错配。
+      const bytes = await readFile(path);
+      const cache = options.imageCache;
+      if (!cache) return images[rawImage] = (await decodeRasterBuffer(bytes)).image;
+      const prefix = path + "\0";
+      const key = prefix + createHash("sha256").update(bytes).digest("hex");
+      const hit = cache.get(key);
+      if (hit) return images[rawImage] = hit;
+      const { image } = await decodeRasterBuffer(bytes);
+      for (const old of cache.keys()) if (old.startsWith(prefix)) cache.delete(old);
+      cache.set(key, image);
+      if (cache.size > MAX_UNIT_IMAGE_COUNT * 4) cache.delete(cache.keys().next().value!);
+      return images[rawImage] = image;
+    } catch (error) {
+      diagnostics.push(diagnostic("warning", "RWMOD_VISUAL_IMAGE_DECODE_FAILED", `无法解码对象图像：${rawImage}`, { message: error instanceof Error ? error.message : String(error) }));
+      return undefined;
     }
-    images[rawImage] = image;
-    return image;
   };
   const limitedObjects = resolveTurrets(objects.slice(0, MAX_UNIT_IMAGE_COUNT), diagnostics);
   const limbs = resolveLimbs(limitedObjects, diagnostics);

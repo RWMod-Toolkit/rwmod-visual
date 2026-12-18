@@ -264,7 +264,14 @@ function invalidateProject(state: ServerState, changedPath?: string, contentOnly
 
 async function coreProject(state: ServerState): Promise<CoreVisualProject | undefined> {
   if (!state.bridge || !state.projectRoot) return undefined;
-  return state.coreProject ??= state.bridge.openVisualProject(state.projectRoot);
+  if (state.coreProject) return state.coreProject;
+  const pending = state.bridge.openVisualProject(state.projectRoot);
+  state.coreProject = pending;
+  try { return await pending; }
+  catch (error) {
+    if (state.coreProject === pending) delete state.coreProject;
+    throw error;
+  }
 }
 
 async function cachedUnit(state: ServerState, project: string, path: string): Promise<UnitDocumentLoad> {
