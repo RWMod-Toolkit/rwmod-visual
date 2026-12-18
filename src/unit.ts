@@ -638,7 +638,8 @@ export async function renderUnitVisual(projectRoot: string, unitPath: string, op
   const { unitFile, config } = loaded;
   const walking = options.walkTime !== undefined || options.motion !== undefined;
   const movingAnimation = walking && !options.animation ? document.animations.find(item => item.onActions?.some(a => a.toLowerCase() === "move")) : undefined;
-  const animation = options.animation ?? (walking ? movingAnimation?.name : document.animations[0]?.name);
+  // 画板按指定帧装配，建筑不需要行走能力，也不要自动播放首个动画。
+  const animation = options.animation ?? (walking ? movingAnimation?.name : options.boardPreview ? undefined : document.animations[0]?.name);
   const time = movingAnimation ? options.walkTime ?? 0 : Math.max(0, options.time ?? 0);
   const sourceTime = Number.isFinite(options.sourceTime) ? Math.max(0, options.sourceTime ?? 0) : undefined;
   let sampled = poseMap(movingAnimation ? { ...document, animations: [{ ...movingAnimation, loop: true }] } : document, animation, time, sourceTime);

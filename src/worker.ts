@@ -298,7 +298,7 @@ export async function dispatchVisualOperation(operation: string, input: unknown,
       context = undefined;
     }
     switch (operation) {
-      case "pixel-board": return await pixelBoard(record(input), context?.signal, context?.cachedUnit);
+      case "pixel-board": return await pixelBoard(record(input), context?.signal, context?.cachedUnit, context?.imageCache);
       case "import-png":
       case "alpha-clean":
       case "pixel-repair":

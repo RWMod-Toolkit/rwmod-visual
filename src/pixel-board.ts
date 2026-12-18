@@ -60,7 +60,7 @@ function picture(image: RgbaImage, input: Input) {
   return {width,height,mime:"image/png",bytes:bytes.length,data:bytes.toString("base64")};
 }
 
-export async function pixelBoard(input: Input, signal?: AbortSignal, cached?: Parameters<typeof prepareAssembly>[2]) {
+export async function pixelBoard(input: Input, signal?: AbortSignal, cached?: Parameters<typeof prepareAssembly>[2], imageCache?: Map<string, RgbaImage>) {
   const action = input["action"], name = input["name"];
   if (typeof action !== "string" || !["list", "sample", "template", "create", "read", "preview", "palette", "draw", "undo", "redo", "export", "export-parts"].includes(action)) fail("请选择画板操作");
   if (input["template"] !== undefined && !["create","template"].includes(action)) fail("使用 create 从模板新建，或使用 insertTemplate 插入");
@@ -106,7 +106,7 @@ export async function pixelBoard(input: Input, signal?: AbortSignal, cached?: Pa
   const writing = ["create","draw","palette","undo","redo"].includes(action);
   const references = input["referenceImages"] === undefined ? undefined : await referenceColors(root,input["referenceImages"],signal,false,input["clusters"],input["colorGroups"]);
   const extracted = references?.colors ?? [];
-  const assemblyPlan = input["assembly"] === undefined ? undefined : await prepareAssembly(root,input["assembly"],cached);
+  const assemblyPlan = input["assembly"] === undefined ? undefined : await prepareAssembly(root,input["assembly"],cached,imageCache);
   if (action === "create" && input["path"] !== undefined && (input["width"] !== undefined || input["height"] !== undefined)) fail("导入 PNG 保留原尺寸，请勿同时指定宽高");
   const initial = importing ? await inspectPng(input) : undefined;
   const info = await lstat(file).catch(error => {

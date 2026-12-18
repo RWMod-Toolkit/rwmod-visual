@@ -33,7 +33,7 @@ export function onionSkin(board: Board, cells: ReturnType<typeof boardCells>, se
   return {image:compositeRgba(current,ghosts),info:{previous,next,previousPixels,nextPixels}};
 }
 
-export async function prepareAssembly(root: string, descriptor: unknown, cached?: (root:string,path:string)=>Promise<UnitDocumentLoad>) {
+export async function prepareAssembly(root: string, descriptor: unknown, cached?: (root:string,path:string)=>Promise<UnitDocumentLoad>, imageCache = new Map<string, RgbaImage>()) {
   if (typeof descriptor === "string") {
     if (!/^\.rwmod\/pixel-boards\/[^\\/:]+\.json$/iu.test(descriptor)) fail("联动配置请使用 .rwmod/pixel-boards/ 下的 JSON 文件");
     const path = await safeProjectFile({project:root,path:descriptor});
@@ -48,7 +48,7 @@ export async function prepareAssembly(root: string, descriptor: unknown, cached?
   const side = size === undefined ? undefined : integer(size, 1, 1024);
   if (parts !== undefined) {
     if (!Array.isArray(parts)) fail("parts 需要分件数组");
-    return { root, parts, angles: angles as number[], side, frame };
+    return { root, imageCache, parts, angles: angles as number[], side, frame };
   }
   if (typeof unit !== "string" || !/\.ini$/iu.test(unit) || /(^|[\\/])\.|:|^[\\/]/u.test(unit)) fail("联动单位需要项目内的 INI 相对路径");
   if (!bindings || typeof bindings !== "object" || Array.isArray(bindings)) fail("bindings 需要将 INI 中的图片引用映射到画板名");
@@ -59,7 +59,7 @@ export async function prepareAssembly(root: string, descriptor: unknown, cached?
   const graphic = (key:string) => loaded.config.get("graphics")?.values.get(key)?.value;
   const body = graphic("image");
   const count = Number(graphic("total_frames") ?? 1);
-  return { root, unit, loaded, entries, angles: angles as number[], side, body, count, frame, parts: undefined };
+  return { root, imageCache, unit, loaded, entries, angles: angles as number[], side, body, count, frame, parts: undefined };
 }
 
 // 在同一个读视图中捕获所有画板。试画的像素必须在回滚前取出，异步单位渲染在释放写锁后进行。
@@ -116,7 +116,7 @@ export function captureAssembly(plan: Awaited<ReturnType<typeof prepareAssembly>
     let complete = true;
     for (const index of frames) for (const turretOffset of plan.angles) {
       const result = await renderUnitVisual(plan.root, plan.unit ?? "draft.ini", {
-        loaded, centerOnUnit: true, walkTime: 0,
+        loaded, imageCache: plan.imageCache, centerOnUnit: true,
         ...(plan.side ? {width:plan.side,height:plan.side} : {}),boardPreview:{images,frame:index,turretOffset}});
       if (!result.image) fail("未生成联动图像");
       for (const ref of result.assembly.clipped ?? []) clipped.add(ref);

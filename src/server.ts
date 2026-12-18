@@ -243,13 +243,19 @@ async function loadCoreBridge(): Promise<CoreVisualBridge | undefined> {
   catch (error) { if (process.env["RWMOD_VISUAL_CORE"] !== undefined) throw error; return undefined; }
 }
 
-function invalidateProject(state: ServerState, changedPath?: string): void {
+function invalidateProject(state: ServerState, changedPath?: string, contentOnly = false): void {
   state.scanGeneration += 1;
   delete state.scan;
+  // 原位修改贴图时复用单位与挂点，替换缓存对象防止旧帧的异步解码回填。新增、移除或重命名仍重查引用。
+  if (contentOnly && state.projectRoot && changedPath && /\.(?:png|jpe?g|webp|gif|bmp)$/iu.test(changedPath)) {
+    const prefix = resolve(state.projectRoot, changedPath).toLowerCase() + "\0";
+    state.unitImages = new Map([...state.unitImages].filter(([key]) => !key.toLowerCase().startsWith(prefix)));
+    return;
+  }
   delete state.coreProject;
   state.unitDocuments.clear();
   state.animationDocuments.clear();
-  state.unitImages.clear();
+  state.unitImages = new Map();
   if (state.projectRoot !== undefined) {
     state.animationSessions.invalidateClean(state.projectRoot, changedPath);
     state.effectSessions.invalidateClean(state.projectRoot, changedPath);
@@ -297,7 +303,7 @@ interface ServerState {
   registryPath?: string;
   readonly unitDocuments: Map<string, Promise<UnitDocumentLoad>>;
   readonly animationDocuments: Map<string, Promise<AnimationDocument>>;
-  readonly unitImages: Map<string, RgbaImage>;
+  unitImages: Map<string, RgbaImage>;
   handle?: VisualServerHandle;
   rebindWatchers?: () => void;
 }
@@ -1543,11 +1549,11 @@ export async function startVisualServer(options: VisualServerOptions = {}): Prom
     const project = state.projectRoot;
     if (!state.watchEnabled || project === undefined) return;
     try {
-      watcher = watch(project, { recursive: true, encoding: "buffer" }, (_event, filename) => {
+      watcher = watch(project, { recursive: true, encoding: "buffer" }, (event, filename) => {
         if (state.projectRoot !== project) return;
         const path = String(filename).replaceAll("\\", "/");
         if ([".rwmod", ".git", ".codegraph", "node_modules"].includes(path.split("/")[0]!.toLowerCase())) return;
-        invalidateProject(state, filename === null ? undefined : path);
+        invalidateProject(state, filename === null ? undefined : path, event === "change");
         const frame = wsFrame({ type: "next", payload: { data: { projectChanged: { path, projectId: state.projectId, generation: state.scanGeneration } } } });
         for (const socket of state.sockets) if (!socket.destroyed) socket.write(frame);
       });
