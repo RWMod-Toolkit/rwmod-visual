@@ -1,6 +1,6 @@
 {
   "name": "@rwmod/visual",
-  "version": "0.4.0",
+  "version": "0.4.5",
   "description": "RWMod 贴图与二维动画视觉扩展核心",
   "license": "AGPL-3.0-only",
   "type": "module",
