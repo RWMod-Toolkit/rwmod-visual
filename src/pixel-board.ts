@@ -1,8 +1,8 @@
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { managedDirectory, projectRoot, inspectPng, publish } from "./art.js";
-import { boardCells, checkSize, createFromTemplate, saveTemplate, editBoard, fail, newBoard, renderBoard, selection, type Board } from "./board-document.js";
+import { managedDirectory, projectRoot, boardReference, publish } from "./art.js";
+import { boardCells, checkSize, createFromTemplate, saveTemplate, editBoard, fail, newBoard, renderBoard, retainSources, selection, type Board } from "./board-document.js";
 import { captureParts, exportParts } from "./board-parts.js";
 import { compareVariants, difference, sideBySide } from "./board-review.js";
 import { captureAssembly, onionSkin, prepareAssembly } from "./board-preview.js";
@@ -108,7 +108,8 @@ export async function pixelBoard(input: Input, signal?: AbortSignal, cached?: Pa
   const extracted = references?.colors ?? [];
   const assemblyPlan = input["assembly"] === undefined ? undefined : await prepareAssembly(root,input["assembly"],cached,imageCache);
   if (action === "create" && input["path"] !== undefined && (input["width"] !== undefined || input["height"] !== undefined)) fail("导入 PNG 保留原尺寸，请勿同时指定宽高");
-  const initial = importing ? await inspectPng(input) : undefined;
+  const imported = importing ? await boardReference(input) : undefined;
+  const initial = imported?.image;
   const info = await lstat(file).catch(error => {
     if (error.code !== "ENOENT") throw error;
     return undefined;
@@ -191,6 +192,8 @@ export async function pixelBoard(input: Input, signal?: AbortSignal, cached?: Pa
       return visualOk(saved);
     }
     const omitted = paletteEdit ? updateSwatches(board,input,extracted) : 0;
+    if (imported) retainSources(board, [imported.origin]);
+    if (references) retainSources(board, references.images);
     const selected = selection(board,input);
     if (input["variants"]!==undefined) {
       const batch=compareVariants(db,name,revision,board,selected,input,assemblyPlan);
@@ -275,6 +278,7 @@ export async function pixelBoard(input: Input, signal?: AbortSignal, cached?: Pa
       ...(compact && !paletteEdit ? {} : {swatches:board.swatches ?? {}}),paletteMode:board.paletteMode ?? "warn",paletteAudit,layerCoverage,
       ...(card ? {paletteImage:card} : {}),
       ...(trial ? {preview:true} : {}),
+      ...(board.referenceSources && (!compact || references || exported) ? {referenceSources:board.referenceSources} : {}),
       ...(references ? {referenceColorCount:references.total,omittedColors:omitted,...(input["clusters"] ? {clusterCount:extracted.length,groups:references.groups} : {})} : {}),
       ...(overview ? {overview:picture(overview,input)} : {}),
       ...(onion && ghost ? {onion:onion.info,onionImage:picture(zoom === 1 ? ghost : resizeRgbaNearest(ghost,preview.width,preview.height),input)} : {}),

@@ -290,7 +290,7 @@ async function animationInput(value: Record<string, unknown>): Promise<unknown> 
 
 export async function dispatchVisualOperation(operation: string, input: unknown, context?: { readonly signal?: AbortSignal; readonly cachedUnit?: (root:string,path:string)=>Promise<UnitDocumentLoad>; readonly loaded?: UnitDocumentLoad; readonly imageCache?: Map<string, RgbaImage>; readonly document?: AnimationDocument }): Promise<VisualEnvelope<unknown>> {
   try {
-    if (operation === "references") return await references(record(input));
+    if (operation === "references") return await references(record(input), context?.signal);
     const library = ["inspect", "unit", "motion-review"].includes(operation) && record(input)["source"] === "library";
     if (library) {
       input = await libraryInput(record(input));

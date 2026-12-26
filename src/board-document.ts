@@ -6,6 +6,7 @@ import { decodePngRgba, encodePngRgba } from "./codec.js";
 import { VISUAL_LIMITS } from "./limits.js";
 import { compositeRgba, createRgbaImage } from "./pixels.js";
 import type { RgbaImage } from "./types.js";
+import type { boardReference } from "./art.js";
 
 type Input = Record<string,unknown>;
 type Cell = string | null;
@@ -13,12 +14,23 @@ interface Point { x: number; y: number }
 export interface Layer { name: string; visible: boolean; opacity: number; anchor: Point }
 interface Frame { durationMs: number; cells: Cell[] }
 export interface Board {
+  referenceSources?: Origin[];
   swatches?: Record<string,string>;
   paletteMode?: "warn" | "strict" | "free";
   width: number; height: number;
   layers: Layer[]; frames: Frame[];
 }
 export interface Selection { layer: number; frame: number }
+
+export type Origin = Awaited<ReturnType<typeof boardReference>>["origin"];
+export function retainSources(board: Board, sources: Origin[]) {
+  for (const {source, path, contentHash, license} of sources) {
+    const list = board.referenceSources ??= [];
+    if (list.some(item => item.source === source && item.path === path && item.contentHash === contentHash &&
+      JSON.stringify(item.license) === JSON.stringify(license))) continue;
+    list.push({source, path, contentHash, license});
+  }
+}
 
 export function fail(message: string): never {
   throw new Error("RWMOD_VISUAL_BOARD_INVALID：" + message);
@@ -108,6 +120,7 @@ export function boardCells(db: DatabaseSync, name: string) {
   }
   function insertTemplate(board: Board, after: number, op: Input, allowed?: ReadonlySet<number>) {
     const key = templateKey(op["template"]), part = templateBoard(db,key);
+    retainSources(board, part.referenceSources ?? []);
     const dx = integer(op["dx"] ?? 0,-32768,32768), dy = integer(op["dy"] ?? 0,-32768,32768);
     if (part.frames.length !== 1 && part.frames.length !== board.frames.length) fail("模板需要单帧或与当前画板帧数一致");
     checkSize(board.width,board.height,board.layers.length+part.layers.length,board.frames.length);

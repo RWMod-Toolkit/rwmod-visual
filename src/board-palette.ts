@@ -1,7 +1,7 @@
-import { inspectPng, libraryInput, safeProjectFile } from "./art.js";
-import { boardCells, fail, type Board } from "./board-document.js";
+import { boardReference, libraryInput } from "./art.js";
+import { boardCells, fail, type Board, type Origin } from "./board-document.js";
 import { color, hex, integer, regionOf } from "./board-pixels.js";
-import { decodeRasterFile, encodePngRgba } from "./codec.js";
+import { encodePngRgba } from "./codec.js";
 import { cropRgba, createRgbaImage } from "./pixels.js";
 import type { Rect, RgbaImage } from "./types.js";
 
@@ -76,7 +76,7 @@ export async function referenceColors(project: string, references: unknown, sign
   if (!Array.isArray(references) || !references.length || references.length > 16) fail("一次需要 1 至 16 张参考图");
   const totals = new Map<number,number>();
   const weights = new Map<number,number>();
-  const images: {source:string; path:string; region:Rect; visiblePixels:number; colorCount:number}[] = [];
+  const images: (Origin & {region:Rect; visiblePixels:number; colorCount:number})[] = [];
   const perImage: Map<number,Sample>[] = [];
   for (const ref of references as Input[]) {
     signal?.throwIfAborted();
@@ -85,7 +85,7 @@ export async function referenceColors(project: string, references: unknown, sign
         /(?:^|[\\/])\.\.?([\\/]|$)|:|^[\\/]/u.test(path) || !/\.(png|jpe?g|webp|bmp)$/iu.test(path)) fail("参考图需要项目或图库内的图片相对路径");
     const input = source === "library" ? await libraryInput({source,path}) : {project,path};
     if (!input) throw new Error("RWMOD_VISUAL_REFERENCE_UNCONFIGURED：未配置本地参考素材目录，可改用项目图片");
-    const image = /\.png$/iu.test(path) ? await inspectPng(input) : (await decodeRasterFile(await safeProjectFile(input))).image;
+    const { image, origin } = await boardReference(input,source);
     const region = ref["region"] === undefined ? {x:0,y:0,width:image.width,height:image.height} : regionOf(image,ref["region"]);
     const part = ref["region"] === undefined ? image : cropRgba(image,region);
     const counts = new Map<number,Sample>();
@@ -101,10 +101,8 @@ export async function referenceColors(project: string, references: unknown, sign
       for (const [c,s] of counts) weights.set(c,(weights.get(c) ?? 0)+Math.sqrt(s.pixels)/norm);
     }
     if (totals.size > 65536) fail("合并颜色超过 65536 种，请缩小取色范围");
-    if (sample) {
-      images.push({source,path,region,visiblePixels,colorCount:counts.size});
-      perImage.push(counts);
-    }
+    images.push({...origin,region,visiblePixels,colorCount:counts.size});
+    if (sample) perImage.push(counts);
   }
   if (!totals.size) fail("参考区域完全透明，没有可提取的颜色");
   const all = clusters === undefined ? undefined : clusterColors([...totals],integer(clusters,2,64),weights);

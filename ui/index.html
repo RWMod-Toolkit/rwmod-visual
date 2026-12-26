@@ -345,6 +345,14 @@
               <select id="spriteKind" aria-label="素材类别"><option value="unit">单位</option><option value="image">图片</option></select>
               <input id="spriteQuery" class="sprite-wide" placeholder="名称或路径" aria-label="搜索参考图">
               <button class="primary-button">查找</button>
+              <div class="sprite-row" id="spriteFilters" hidden>
+                <label>宽<input name="width" type="number" min="1"></label>
+                <label>高<input name="height" type="number" min="1"></label>
+                <label>帧数<input name="frames" type="number" min="1"></label>
+                <select name="transparency" aria-label="透明类型"><option value="">全部透明类型</option><option value="opaque">不透明</option><option value="binary">透明边界</option><option value="partial">含半透明</option><option value="empty">全透明</option></select>
+                <input name="dominantColor" aria-label="主色" placeholder="主色 #RRGGBB" size="14" pattern="#[0-9a-fA-F]{6}">
+                <input name="unit" aria-label="引用单位" placeholder="引用单位名或路径">
+              </div>
             </form>
             <div class="sprite-library">
               <div class="sprite-list"><div id="spriteItems"></div><div class="sprite-row"><button id="spritePrev" class="quiet-button" disabled>上一页</button><span id="spritePage">—</span><button id="spriteNext" class="quiet-button" disabled>下一页</button></div></div>

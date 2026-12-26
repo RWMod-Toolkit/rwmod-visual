@@ -201,6 +201,10 @@ export const VISUAL_OPERATION_CONTRACTS: Readonly<Record<string, VisualOperation
   assets: { graphqlField: "visualAssets", worker: false, inputSchema: object({ project: identifier }) },
   references: { graphqlField: "visualReferences", worker: true, inputSchema: object({
     project: identifier, source: referenceSource, kind: { type: "string", enum: ["unit", "image"] }, query: text,
+    width: dimension, height: dimension, frames: dimension,
+    transparency: { enum: ["opaque", "binary", "partial", "empty"] },
+    dominantColor: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" },
+    unit: identifier, details: boolean, thumbnail: boolean,
     offset: integer, limit: { ...dimension, maximum: 50 },
   }) },
   inspect: { graphqlField: "visualInspect", worker: true, inputSchema: object({ ...imageProperties, source: referenceSource, alpha: boolean, includeImage: boolean }, [], imageSource) },

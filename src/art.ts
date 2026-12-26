@@ -10,11 +10,11 @@ import { diagnostic, visualOk } from "./result.js";
 import type { VisualArtifact } from "./types.js";
 import type { EffectiveVisualConfig } from "./unit.js";
 import { VISUAL_LIMITS } from "./limits.js";
+import { licenseFor, licenses, searchImages, type ReferenceIndex } from "./reference-index.js";
 
 type Input = Record<string, unknown>;
-type Project = {
+type Project = ReferenceIndex & {
   unit(path: string): EffectiveVisualConfig;
-  references(kind: "unit" | "image", query: string, offset: number, limit: number): { items: unknown[]; nextOffset: number | null };
   isSpriteSheet(path: string): boolean;
 };
 
@@ -81,10 +81,11 @@ async function referenceRoot(input: Input) {
   return root;
 }
 
-export async function references(input: Input) {
+export async function references(input: Input, signal?: AbortSignal) {
   const source = input["source"] ?? "project", kind = input["kind"] ?? "image";
   const offset = input["offset"] ?? 0, limit = input["limit"] ?? 10, query = input["query"] ?? "";
   if ((source !== "library" && source !== "project") || (kind !== "image" && kind !== "unit") || typeof query !== "string" ||
+      ["thumbnail", "details"].some(key => input[key] !== undefined && typeof input[key] !== "boolean") ||
       typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0 ||
       typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 50) {
     throw new Error("RWMOD_VISUAL_REFERENCE_INVALID：请检查来源、种类和分页参数");
@@ -93,7 +94,12 @@ export async function references(input: Input) {
   if (!root) return visualOk({ source, items: [], nextOffset: null }, { diagnostics: [
     diagnostic("info", "RWMOD_VISUAL_REFERENCE_UNCONFIGURED", "未配置本地参考素材目录，可设置 RWMOD_ART_REFERENCES，仍可使用当前模组或会话图片。"),
   ] });
-  return visualOk({ source, ...(await openProject(root, source === "library")).references(kind, query.trim(), offset, limit) });
+  const project = await openProject(root, source === "library");
+  if (input["thumbnail"] || input["details"] || ["width","height","frames","transparency","dominantColor","unit"].some(key => input[key] !== undefined)) {
+    if (kind !== "image") throw new Error("RWMOD_VISUAL_REFERENCE_INVALID：图片筛选只适用于 kind=image");
+    return searchImages(project, input, source, query.trim(), offset, limit, path => safeProjectFile({ project: project.projectRoot, path }), signal);
+  }
+  return visualOk({ source, ...project.references(kind, query.trim(), offset, limit) });
 }
 
 export async function libraryInput(input: Input): Promise<Input | undefined> {
@@ -172,11 +178,28 @@ export async function inspectPng(input: Input) {
   return decodeStaticPng((await readPng(input)).bytes);
 }
 
+export async function boardReference(input: Input, source?: "project" | "library") {
+  const root = await projectRoot(input);
+  const file = await safeProjectFile(input);
+  const path = relative(root, file).replaceAll("\\", "/");
+  if (!source && !/\.png$/iu.test(path)) throw new Error("RWMOD_VISUAL_PNG_INVALID：需要有效的 PNG 文件");
+  const bytes = await readImageBytes(file);
+  const contentHash = hash(bytes);
+  const table = await licenses(root, path => safeProjectFile({ project: root, path }));
+  const image = /\.png$/iu.test(path) ? await decodeStaticPng(bytes) : (await decodeRasterBuffer(bytes)).image;
+  return { image, origin: { source: source ?? "project" as const, path, contentHash, license: licenseFor(table[path], contentHash) } };
+}
+
+async function readImageBytes(file: string) {
+  const info = await stat(file);
+  if (!info.isFile() || info.size > VISUAL_LIMITS.requestBodyBytes) throw new Error("RWMOD_VISUAL_IMAGE_INVALID：图片需要是限额内的普通文件");
+  return readFile(file);
+}
+
 async function readPng(input: Input) {
   const file = await safeProjectFile(input);
-  const info = await stat(file);
-  if (!info.isFile() || !/\.png$/iu.test(file) || info.size > VISUAL_LIMITS.requestBodyBytes) throw new Error("RWMOD_VISUAL_PNG_INVALID：需要有效的 PNG 文件");
-  const bytes = await readFile(file);
+  if (!/\.png$/iu.test(file)) throw new Error("RWMOD_VISUAL_PNG_INVALID：需要有效的 PNG 文件");
+  const bytes = await readImageBytes(file);
   return { file, bytes };
 }
 

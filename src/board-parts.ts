@@ -72,7 +72,7 @@ export function captureParts(db: DatabaseSync, parts: unknown, active?: Active) 
     if (role === "body" && (angle || !Number.isInteger(x + dx) || !Number.isInteger(dy - y))) fail("本体朝上，贴图偏移应为整数");
     const parent = p["attachedTo"] === undefined ? undefined : integer(p["attachedTo"], 1, 32);
     if (parent && role !== "turret") fail("attachedTo 仅用于旋转部件");
-    return { board, revision, role, target, ref: "ROOT:" + target, width, height, frameCount, layer, frame, anchor, x, y, angle, depth, parent, dx, dy, image };
+    return { board, revision, role, target, ref: "ROOT:" + target, width, height, frameCount, layer, frame, anchor, x, y, angle, depth, parent, dx, dy, image, referenceSources:doc.referenceSources };
   });
   const bodies = rows.filter(r => r.role === "body"), body = bodies[0];
   if (bodies.length > 1 || (!body && rows.some(r => r.role !== "asset"))) fail("临时装配需要且只能有一个 body");
@@ -143,7 +143,7 @@ export async function exportParts(root: string, snapshot: ReturnType<typeof capt
       const meta = { path: artifact, mime: "image/png", bytes: data.length, sha256 };
       artifacts.push(meta);
       const changed = sha256 !== expectedHash;
-      parts.push({ board, revision, changed, role: row.role, reference: row.ref, layer, frame, target, anchor, width, height, frameCount, sheetWidth: image.width, sheetHeight: image.height, ...meta });
+      parts.push({ board, revision, changed, role: row.role, reference: row.ref, layer, frame, target, anchor, width, height, frameCount, sheetWidth: image.width, sheetHeight: image.height, ...meta, referenceSources:row.referenceSources });
       if (changed) operations.push({ kind: "replaceAsset", target, artifact, expectedHash, artifactHash: sha256, bytes: data.length, mime: meta.mime, overwrite: expectedHash !== null });
     }
     signal?.throwIfAborted();

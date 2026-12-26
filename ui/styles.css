@@ -379,6 +379,8 @@ button:disabled { opacity:.45; cursor:default; filter:none; }
 .sprite-list { display: flex; flex-direction: column; }
 #spriteItems { overflow: auto; max-height: clamp(240px,52dvh,600px); padding: 6px; }
 #spriteItems button { display: block; width: 100%; overflow-wrap: anywhere; }
+#spriteItems canvas { float: left; width: 44px; height: 44px; object-fit: contain; image-rendering: pixelated; margin-right: 10px; }
+#spriteFilters { width: 100%; }
 #spriteItems small { display: block; margin-top: 3px; color: #a3b3bb; }
 .sprite-list .sprite-row { padding: 9px; justify-content: space-between; margin-top: auto; border-top: 1px solid var(--line); }
 #spriteStatus { color: var(--teal); background: #10181c; border-top: 1px solid var(--line); padding: 11px 20px; min-height: 43px; overflow-wrap: anywhere; }

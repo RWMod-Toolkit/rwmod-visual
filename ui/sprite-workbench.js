@@ -254,7 +254,11 @@ export function createSpriteWorkbench({ call, decodeWire, bytesToBase64, targetP
       $("paletteImport").open = true;
       status(`已选 ${entries.size} 张图。切换到像素画板，点击「合并取色」。`);
     };
-    $("spriteRefStats").textContent = [item.name, sizeText(data.image), data.layers && `${data.layers.length} 个可见图层`].filter(Boolean).join(" · ");
+    const license = item.license;
+    $("spriteRefStats").textContent = [item.name, sizeText(data.image), data.layers && `${data.layers.length} 个可见图层`,
+      item.contentHash && (license ? [license.license, license.source, license.attribution].filter(Boolean).join(" · ") : "许可来源未确认"),
+      ...((item.references ?? []).map(ref => `${ref.unit || ref.path} · ${ref.section ?? ""}.${ref.propertyKey}`)),
+    ].filter(Boolean).join(" · ");
     for (const row of $("spriteItems").children) row.setAttribute("aria-pressed", String(row.dataset.path === item.path));
     return messages.join(" · ") || "只读参考，不会写入参考目录";
   }
@@ -274,14 +278,24 @@ export function createSpriteWorkbench({ call, decodeWire, bytesToBase64, targetP
     const source = $("spriteSource").value, kind = $("spriteKind").value;
     const query = $("spriteQuery").value.trim(), limit = 10;
     clearReferences();
-    const { data, messages } = await request("references", { source, kind, query, offset, limit });
+    const filters = $("spriteFilters");
+    filters.hidden = kind !== "image";
+    const options = {};
+    for (const field of filters.querySelectorAll("input,select")) {
+      field.disabled = filters.hidden;
+      if (!filters.hidden && field.value.trim()) options[field.name] = field.type === "number" ? field.valueAsNumber : field.value.trim();
+    }
+    if (!filters.hidden) options.thumbnail = true;
+    const { data, messages } = await request("references", { source, kind, query, offset, limit, ...options });
     page = { source, offset, next: data.nextOffset };
     $("spriteItems").replaceChildren(...data.items.map(item => {
       const row = document.createElement("button");
       row.dataset.path = item.path;
       row.textContent = item.name || item.path.split("/").at(-1);
+      if (item.thumbnail) row.prepend(canvasOf(decodeWire(item.thumbnail)));
       const subtitle = document.createElement("small");
-      subtitle.textContent = [item.path, item.width && sizeText(item)].filter(Boolean).join(" · ");
+      subtitle.textContent = [item.path, item.width && sizeText(item), item.dominantColor,
+        item.frameCounts && `${item.frameCounts.join("/")} 帧`, item.teamColorPixels && "含队伍色候选"].filter(Boolean).join(" · ");
       row.append(subtitle);
       row.addEventListener("click", () => run("正在读取参考…", () => reference(item)));
       return row;
@@ -437,6 +451,7 @@ export function createSpriteWorkbench({ call, decodeWire, bytesToBase64, targetP
   $("spriteSearch").onsubmit = event => { event.preventDefault(); run("正在查找…", () => search()); };
   $("spriteSource").onchange = $("spriteKind").onchange = () => run("正在读取目录…", () => search());
   $("spriteQuery").oninput = clearReferences;
+  $("spriteFilters").oninput = clearReferences;
   $("spritePrev").onclick = () => run("正在翻页…", () => search(Math.max(0, page.offset - 10)));
   $("spriteNext").onclick = () => run("正在翻页…", () => search(page.next));
 
@@ -470,7 +485,9 @@ export function createSpriteWorkbench({ call, decodeWire, bytesToBase64, targetP
   function reset() {
     board.reset();
     clearOriginal();
-    $("spritePath").value = $("spriteQuery").value = "";
+    $("spritePath").value = "";
+    $("spriteSearch").reset();
+    $("spriteFilters").hidden = true;
     clearReferences();
     setFrames("engine", []);
     setFrames("preview", []);
