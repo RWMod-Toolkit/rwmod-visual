@@ -85,7 +85,7 @@ export async function referenceColors(project: string, references: unknown, sign
         /(?:^|[\\/])\.\.?([\\/]|$)|:|^[\\/]/u.test(path) || !/\.(png|jpe?g|webp|bmp)$/iu.test(path)) fail("参考图需要项目或图库内的图片相对路径");
     const input = source === "library" ? await libraryInput({source,path}) : {project,path};
     if (!input) throw new Error("RWMOD_VISUAL_REFERENCE_UNCONFIGURED：未配置本地参考素材目录，可改用项目图片");
-    const { image, origin } = await boardReference(input,source);
+    const { image, origin } = await boardReference(input,source,ref["expectedHash"]);
     const region = ref["region"] === undefined ? {x:0,y:0,width:image.width,height:image.height} : regionOf(image,ref["region"]);
     const part = ref["region"] === undefined ? image : cropRgba(image,region);
     const counts = new Map<number,Sample>();

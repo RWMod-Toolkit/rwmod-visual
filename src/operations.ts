@@ -42,6 +42,7 @@ const scalar: JSONSchema = { type: ["string", "number", "boolean", "null"] };
 const bytes: JSONSchema = { anyOf: [{ type: "string", contentEncoding: "base64" }, { type: "array", items: { type: "integer", minimum: 0, maximum: 255 } }] };
 const projectFile = { project: identifier, path: identifier };
 const referenceSource = { type: "string", enum: ["project", "library"] };
+const referenceHash = { type: "string", pattern: "^[0-9a-fA-F]{64}$", description: "已预览参考图片的 SHA-256，内容变化时停止读取。" };
 const grid = { oneOf: [
   object({ kind: { const: "detect" }, mode: { type: "string", enum: ["full", "fast"] } }, ["kind"], { additionalProperties: false }),
   object({ kind: { const: "target" }, width: dimension, height: dimension }, ["kind", "width", "height"], { additionalProperties: false }),
@@ -207,7 +208,7 @@ export const VISUAL_OPERATION_CONTRACTS: Readonly<Record<string, VisualOperation
     unit: identifier, details: boolean, thumbnail: boolean,
     offset: integer, limit: { ...dimension, maximum: 50 },
   }) },
-  inspect: { graphqlField: "visualInspect", worker: true, inputSchema: object({ ...imageProperties, source: referenceSource, alpha: boolean, includeImage: boolean }, [], imageSource) },
+  inspect: { graphqlField: "visualInspect", worker: true, inputSchema: object({ ...imageProperties, source: referenceSource, alpha: boolean, includeImage: boolean, expectedHash: referenceHash }, [], imageSource) },
   "pixel-board": { graphqlField: "visualPixelBoard", worker: true, inputSchema: object({
       ...projectFile, name: identifier, action: { type: "string", enum: ["list", "sample", "template", "create", "read", "preview", "palette", "draw", "undo", "redo", "export", "export-parts"] },
     expectedRevision: integer, width: {...dimension,maximum:VISUAL_LIMITS.maxSide}, height: {...dimension,maximum:VISUAL_LIMITS.maxSide},
@@ -222,7 +223,7 @@ export const VISUAL_OPERATION_CONTRACTS: Readonly<Record<string, VisualOperation
       angles:{type:"array",minItems:1,maxItems:8,items:number}, frame:integer, size:{...dimension,maximum:1024},
     },["unit","bindings"],{additionalProperties:false})]},
     paletteMode:{enum:["warn","strict","free"]}, replacePalette:boolean, savePalette:boolean,
-    referenceImages:{type:"array", minItems:1, maxItems:16, items:object({source:referenceSource,path:identifier,region:rect},["path"],{additionalProperties:false})},
+    referenceImages:{type:"array", minItems:1, maxItems:16, items:object({source:referenceSource,path:identifier,region:rect,expectedHash:referenceHash},["path"],{additionalProperties:false})},
     region: rect, zoom: {...dimension,maximum:32}, blockSize: dimension, palette, includeImage: boolean,
     operations:boardOperations, template:identifier, diff:boolean,
     variants:{type:"array",minItems:2,maxItems:6,items:object({label:identifier,operations:boardOperations,palette},["label","operations"],{additionalProperties:false})},

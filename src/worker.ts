@@ -20,7 +20,7 @@ import {
   segmentSprites,
   transformRgba,
 } from "./pixels.js";
-import { artOperation, compareFrame, inspectPng, libraryInput, references, safeProjectFile } from "./art.js";
+import { artOperation, boardReference, compareFrame, inspectPng, libraryInput, references, safeProjectFile } from "./art.js";
 import { pixelBoard } from "./pixel-board.js";
 import { alphaStats } from "./alpha.js";
 export { safeProjectFile } from "./art.js";
@@ -291,6 +291,13 @@ async function animationInput(value: Record<string, unknown>): Promise<unknown> 
 export async function dispatchVisualOperation(operation: string, input: unknown, context?: { readonly signal?: AbortSignal; readonly cachedUnit?: (root:string,path:string)=>Promise<UnitDocumentLoad>; readonly loaded?: UnitDocumentLoad; readonly imageCache?: Map<string, RgbaImage>; readonly document?: AnimationDocument }): Promise<VisualEnvelope<unknown>> {
   try {
     if (operation === "references") return await references(record(input), context?.signal);
+    if (operation === "inspect" && record(input)["expectedHash"] !== undefined) {
+      const value = record(input);
+      if (typeof value["path"] !== "string" || !/\.(?:png|jpe?g|webp|bmp|gif)$/iu.test(value["path"]) ||
+          ["image","data","width","height","input","uploadId"].some(key => value[key] !== undefined)) {
+        throw new Error("RWMOD_VISUAL_REFERENCE_INVALID：expectedHash 仅用于按路径读取参考图片");
+      }
+    }
     const library = ["inspect", "unit", "motion-review"].includes(operation) && record(input)["source"] === "library";
     if (library) {
       input = await libraryInput(record(input));
@@ -313,13 +320,16 @@ export async function dispatchVisualOperation(operation: string, input: unknown,
           const document = await animationInput(value);
           return visualOk({ kind: "animation", document });
         }
-        const image = value["alpha"] === true && typeof value["path"] === "string" && /\.png$/iu.test(value["path"])
-          ? await inspectPng(value) : await imageInputAsync(value);
+        const ref = value["expectedHash"] === undefined ? undefined :
+          await boardReference(value, library ? "library" : "project", value["expectedHash"], value["alpha"] === true);
+        const image = ref?.image ?? (value["alpha"] === true && typeof value["path"] === "string" && /\.png$/iu.test(value["path"])
+          ? await inspectPng(value) : await imageInputAsync(value));
         const alpha = value["alpha"] === true ? alphaStats(image) : undefined;
         const diagnostics = alpha === undefined ? [] : !alpha.bounds
           ? [{ severity: "warning" as const, code: "RWMOD_VISUAL_EMPTY_SPRITE", message: "图片完全透明" }]
           : !alpha.transparent ? [{ severity: "warning" as const, code: "RWMOD_VISUAL_BACKGROUND_OPAQUE", message: "没有完全透明背景" }] : [];
         return visualOk({ kind: "image", width: image.width, height: image.height, bytes: image.data.length, format: "rgba",
+          ...ref?.origin,
           ...(alpha ? { alpha } : {}), ...(value["includeImage"] === true ? { image: rgbaToWire(image) } : {}) }, { diagnostics });
       }
       case "segment": {

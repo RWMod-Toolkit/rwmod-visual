@@ -178,15 +178,21 @@ export async function inspectPng(input: Input) {
   return decodeStaticPng((await readPng(input)).bytes);
 }
 
-export async function boardReference(input: Input, source?: "project" | "library") {
+export async function boardReference(input: Input, source?: "project" | "library", expectedHash?: unknown, staticPng = true) {
+  if (expectedHash !== undefined && (typeof expectedHash !== "string" || !/^[0-9a-f]{64}$/iu.test(expectedHash))) {
+    throw new Error("RWMOD_VISUAL_REFERENCE_INVALID：expectedHash 必须是图片的 SHA-256");
+  }
   const root = await projectRoot(input);
   const file = await safeProjectFile(input);
   const path = relative(root, file).replaceAll("\\", "/");
   if (!source && !/\.png$/iu.test(path)) throw new Error("RWMOD_VISUAL_PNG_INVALID：需要有效的 PNG 文件");
   const bytes = await readImageBytes(file);
   const contentHash = hash(bytes);
+  if (expectedHash !== undefined && contentHash !== expectedHash.toLowerCase()) {
+    throw new Error("RWMOD_VISUAL_SOURCE_CHANGED：参考图已变化，请重新检索和取色：" + path);
+  }
   const table = await licenses(root, path => safeProjectFile({ project: root, path }));
-  const image = /\.png$/iu.test(path) ? await decodeStaticPng(bytes) : (await decodeRasterBuffer(bytes)).image;
+  const image = staticPng && /\.png$/iu.test(path) ? await decodeStaticPng(bytes) : (await decodeRasterBuffer(bytes)).image;
   return { image, origin: { source: source ?? "project" as const, path, contentHash, license: licenseFor(table[path], contentHash) } };
 }
 

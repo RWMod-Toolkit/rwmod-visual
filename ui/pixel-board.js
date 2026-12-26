@@ -376,7 +376,7 @@ export function createPixelBoard({ run, request:call, decodeWire, source, downlo
   }
 
   async function savePalette(params) {
-    if (params.referenceImages && $("paletteClusters").value) params.clusters = value("paletteClusters");
+    if (params.referenceImages && $("paletteClusters").value) params.clusters ??= value("paletteClusters");
     const {data,messages} = await request("pixel-board",{action:"palette",...current(),expectedRevision:board.revision,...params});
     render(data);
     const count = data.referenceColorCount ? `参考图合计 ${data.referenceColorCount} 色 · ${data.clusterCount ? "聚类 "+data.clusterCount+" 色 · " : ""}` : "";
@@ -402,14 +402,28 @@ export function createPixelBoard({ run, request:call, decodeWire, source, downlo
     const palette = Object.fromEntries(Object.entries(board.swatches).filter(([,c])=>c !== penColor()));
     changePalette({palette,replacePalette:true});
   };
+  const referenceHashes = new Map();
+  const paths = () => new Set($("palettePaths").value.split(/\r?\n/u).map(p=>p.trim()).filter(Boolean));
+  function queueReference(path, hash) {
+    const entries = paths().add(path);
+    referenceHashes.set(path, hash);
+    $("palettePaths").value = [...entries].join("\n");
+    $("paletteSampleColors").replaceChildren();
+    return entries.size;
+  }
   function references() {
-    const paths = $("palettePaths").value.split(/\r?\n/u).map(p=>p.trim()).filter(Boolean);
-    const referenceImages = [...new Set(paths)].map(p=>p.startsWith("library:")
-      ? {source:"library",path:p.slice(8).trim()} : {source:"project",path:p});
-    return referenceImages;
+    return [...paths()].map(p => ({
+      ...(p.startsWith("library:") ? {source:"library",path:p.slice(8).trim()} : {source:"project",path:p}),
+      expectedHash: referenceHashes.get(p),
+    }));
   }
   $("paletteMerge").onclick = () => changePalette({referenceImages:references()});
-  $("palettePaths").oninput = $("paletteClusters").oninput = ()=>$("paletteSampleColors").replaceChildren();
+  $("palettePaths").oninput = () => {
+    const remaining = paths();
+    for (const path of referenceHashes.keys()) if (!remaining.has(path)) referenceHashes.delete(path);
+    $("paletteSampleColors").replaceChildren();
+  };
+  $("paletteClusters").oninput = ()=>$("paletteSampleColors").replaceChildren();
   $("paletteSample").onclick = () => run("正在整理参考色…",async()=>{
     const clusters = $("paletteClusters").value ? value("paletteClusters") : undefined;
     const {data} = await request("pixel-board",{action:"sample",referenceImages:references(),clusters,limit:64,includeImage:false});
@@ -435,16 +449,10 @@ export function createPixelBoard({ run, request:call, decodeWire, source, downlo
       add.className = "add-group";
       add.textContent = "加入本组";
       add.setAttribute("aria-label","加入"+group.label+"组");
-      add.onclick = ()=>{
-        const palette = {};
-        let index = 1;
-        for (const {color} of colors) {
-          if (Object.values(board.swatches).includes(color)) continue;
-          while (Object.hasOwn(board.swatches,"C"+index)) index++;
-          palette["C"+index++] = color;
-        }
-        changePalette({palette});
-      };
+      add.onclick = () => changePalette({
+        referenceImages: data.images.map(({source,path,contentHash}) => ({source,path,expectedHash:contentHash})),
+        clusters, colorGroups: [group.id],
+      });
       const strip = document.createElement("div");
       strip.className = "sprite-row";
       strip.style.width = "100%";
@@ -771,11 +779,12 @@ export function createPixelBoard({ run, request:call, decodeWire, source, downlo
     $("boardSwatches").replaceChildren();
     $("boardPalette").hidden = $("boardSpot").hidden = true;
     $("palettePaths").value = "";
+    referenceHashes.clear();
     $("paletteKeys").replaceChildren();
     $("paletteIssues").replaceChildren();
     for (const id of ["boardName","boardAlpha"]) $(id).value = id === "boardAlpha" ? "255" : "";
     for (const id of ["boardTitle","boardMap","boardStats","boardCursor"]) $(id).textContent = "";
     for (const id of ["boardUndo","boardRedo","boardSave","boardUse"]) $(id).disabled = true;
   }
-  return {reload,reset,zoom,cancel};
+  return {reload,reset,zoom,cancel,queueReference};
 }

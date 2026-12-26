@@ -240,21 +240,24 @@ export function createSpriteWorkbench({ call, decodeWire, bytesToBase64, targetP
 
   async function reference(item) {
     const category = item.kind === "unit" ? "unit" : "inspect";
-    const { data, messages } = await request(category, { source: page.source, path: item.path, includeImage: true });
-    show("spriteRefImage", data.image);
+    $("paletteQueue").disabled = true;
     $("spriteRefTitle").textContent = item.path;
+    $("spriteRefStats").textContent = "";
+    $("spriteRefImage").textContent = "尚未加载参考图";
+    for (const row of $("spriteItems").children) row.setAttribute("aria-pressed", "false");
+    const { data, messages } = await request(category, {
+      source: page.source, path: item.path, includeImage: true, expectedHash: item.contentHash,
+    });
+    if (item.contentHash && data.contentHash !== item.contentHash) throw new Error("参考图内容无法确认，请重新检索");
+    show("spriteRefImage", data.image);
     $("paletteQueue").disabled = item.kind !== "image";
     const prefix = page.source === "library" ? "library:" : "";
     $("paletteQueue").onclick = () => {
-      const paths = $("palettePaths");
-      const entries = new Set(paths.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean));
-      entries.add(prefix+item.path);
-      paths.value = [...entries].join("\n");
-      paths.dispatchEvent(new Event("input"));
+      const count = board.queueReference(prefix + item.path, data.contentHash);
       $("paletteImport").open = true;
-      status(`已选 ${entries.size} 张图。切换到像素画板，点击「合并取色」。`);
+      status(`已选 ${count} 张图。切换到像素画板，点击「合并取色」。`);
     };
-    const license = item.license;
+    const license = data.license;
     $("spriteRefStats").textContent = [item.name, sizeText(data.image), data.layers && `${data.layers.length} 个可见图层`,
       item.contentHash && (license ? [license.license, license.source, license.attribution].filter(Boolean).join(" · ") : "许可来源未确认"),
       ...((item.references ?? []).map(ref => `${ref.unit || ref.path} · ${ref.section ?? ""}.${ref.propertyKey}`)),

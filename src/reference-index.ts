@@ -134,7 +134,7 @@ export async function searchImages(project: ReferenceIndex, input: Input, source
     if (!license && Object.hasOwn(table, row.path)) {
       diagnostics.push(diagnostic("warning", "RWMOD_VISUAL_LICENSE_STALE", row.path + " 的授权记录不完整或哈希已变化"));
     }
-    const examples = frames && frames !== containerFrames ? uses.filter(ref => ref.frame.count === frames) : uses;
+    const examples = frames === undefined ? uses : uses.filter(ref => ref.frame.count === frames);
     items.push({ ...row, ...metadata, source, contentHash: asset.contentHash, license,
       containerFrames, frameCounts, referenceCount: asset.referenceCount, referencesTruncated: asset.truncated || examples.length > 5,
       references: examples.slice(0,5).map(({path, section, propertyKey, usage, frame}) => ({
